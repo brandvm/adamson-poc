@@ -1,0 +1,269 @@
+---
+// Homepage preloader, from Figma: Adamson › Exploration › "Home Preloader Sequence" (783:7248).
+//
+//   1. Logo intro (AdamsonLogo).
+//   2. Ten words, one after another. Each lands from oversized with its letters spread out, while
+//      the one before it fades and shrinks slightly.
+//   3. ENGINEERED is cut in half; the halves slide apart and the VGx animation plays through the
+//      gap, 23s → 34s with a speed ramp. Scrolling is locked until it reaches 34s.
+//   4. From 34s on, the scroll position plays the rest.
+//
+// 1–3 happen once per tab. After that the page opens at 34s. Reduced motion never sees them.
+// The video files are made by scripts/encode-vgx.mjs, which also holds the speed ramp.
+import AdamsonLogo from '../AdamsonLogo.astro';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const v = (f: string) => `${base}home/vgx/${f}`;
+
+const LENGTH = 16;   // screens of scroll for the 81 seconds after the intro
+---
+
+<script is:inline>
+  // Runs before anything is painted, so a page that skips the intro never flashes it
+  (() => {
+    const html = document.documentElement;
+    let seen = false;
+    try { seen = sessionStorage.getItem('adamson-intro') === '1'; sessionStorage.setItem('adamson-intro', '1'); } catch {}
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    html.classList.add(seen || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'intro-skip' : 'intro-play');
+  })();
+</script>
+
+<section class="vgx" data-theme="dark" aria-label="Inside VGx" style={`--len: ${LENGTH}`}
+  data-intro={v('intro.mp4')} data-intro-mobile={v('intro-mobile.mp4')}
+  data-scrub={v('scrub.mp4')} data-scrub-mobile={v('scrub-mobile.mp4')}>
+  <div class="stage">
+    <img class="layer poster" src={v('poster.jpg')} alt="VGx compression driver, face on" width="1920" height="1080" />
+    <video class="layer scrub-video" muted playsinline preload="auto" aria-label="The VGx loudspeaker coming together part by part, from a single driver to the full line array"></video>
+    <video class="layer intro-video" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
+  </div>
+</section>
+
+<div class="preloader" aria-hidden="true">
+  <div class="panel top"><div class="half"></div></div>
+  <div class="panel bottom"><div class="half"></div></div>
+  <div class="center logo"><AdamsonLogo width="100%" color="#8A6E4B" /></div>
+  <div class="center words"></div>
+</div>
+
+<button type="button" class="intro-btn"><span class="when-play">Skip</span><span class="when-done">Replay intro</span></button>
+
+<style>
+  .vgx { position: relative; height: calc(var(--len) * 100vh); background: #000; }
+  .stage { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; background: #000; }
+  .layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .scrub-video { visibility: hidden; }
+  .scrub-video.ready { visibility: visible; }
+  .intro-video { display: none; }
+  :global(.intro-play) .intro-video { display: block; }
+  :global(.intro-play) .poster { visibility: hidden; }
+
+  /* Scroll is locked while the intro plays */
+  :global(html.intro-play), :global(html.intro-play body) { overflow: hidden; height: 100%; overscroll-behavior: none; }
+
+  .preloader { display: none; position: fixed; inset: 0; z-index: 40; overflow: hidden; color: #fff; }
+  :global(.intro-play) .preloader { display: block; }
+  .panel { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: #000; will-change: transform; }
+  .panel.top { top: 0; }
+  .panel.bottom { bottom: 0; }
+  .center { position: absolute; inset: 0; display: grid; place-items: center; }
+  .center.logo > :global(svg) { max-width: min(18.75em, 56vw); }   /* 300px at the 1680 frame */
+
+  /* Figma "Title": Outfit 400, 128px (8em), line-height 1, −3% tracking, uppercase */
+  .center.words, .half { font: 400 min(8em, 14.5vw)/1 var(--font); letter-spacing: -0.03em; text-transform: uppercase; white-space: nowrap; }
+  .center.words :global(.word) { grid-area: 1 / 1; will-change: transform, opacity; }
+  .preloader :global(.l) { display: inline-block; will-change: transform, opacity; }
+  /* each half holds the whole word, centred on the cut line */
+  .half { position: absolute; left: 50%; transform: translate(-50%, -50%); visibility: hidden; }
+  .top .half { top: 100%; }
+  .bottom .half { top: 0; }
+
+  .intro-btn {
+    position: fixed; right: 1.25em; bottom: 1.25em; z-index: 50; padding: 0; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(171, 153, 129, 0.35); background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(6px); color: var(--gold-light);
+    font: 400 0.6875em/1 var(--font); letter-spacing: 0.24em; text-transform: uppercase;
+  }
+  .intro-btn span { display: block; padding: 0.9em 1.4em 0.9em 1.64em; }
+  .intro-btn:hover { border-color: var(--gold-light); }
+  .when-play, :global(.intro-play) .when-done { display: none !important; }
+  :global(.intro-play) .when-play { display: block !important; }
+
+  /* Portrait phones: show more of the frame's width than a full-height crop would, and fade the
+     top and bottom edges into the black */
+  @media (max-aspect-ratio: 3/4) {
+    .layer { inset: 50% auto auto 50%; width: 190vw; height: auto; aspect-ratio: 16 / 9; transform: translate(-50%, -50%);
+      -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vgx { height: 100vh; }
+    .scrub-video, .intro-btn { display: none; }
+  }
+</style>
+
+<script>
+  const html = document.documentElement;
+  const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
+  const section = $<HTMLElement>('.vgx'), pre = $<HTMLElement>('.preloader');
+  const introV = $<HTMLVideoElement>('.intro-video'), scrubV = $<HTMLVideoElement>('.scrub-video');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const small = matchMedia('(max-width: 768px)').matches;
+  const pick = (k: string) => section.dataset[small ? `${k}Mobile` : k]!;
+  const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+  // ── Words ──────────────────────────────────────────────────────────────────────────────────
+  // Every word lands the same way: oversized with its letters spread out, then it snaps down to
+  // size as they pull together. The one before it fades and shrinks slightly underneath.
+  const WORDS = ['Sound', 'Signal', 'Clarity', 'Frequency', 'Range', 'Power', 'Control', 'Precision', 'Impact', 'Engineered'];
+  const BEAT = 420;            // ms from one word to the next
+  const HOLD = 1000;           // ms the last word stays before it splits
+  const SPREAD = 0.3;          // extra space between letters at the start, in em
+  const FROM = 1.7;            // size at the start
+  const LAND = 350;            // ms to land
+  const OUT = { ms: 150, scale: 0.94 };
+  const SNAP = 'cubic-bezier(0.16, 1, 0.3, 1)';        // bursts in, settles softly
+  const SITE = 'cubic-bezier(0.64, 0.05, 0, 1)';       // the logo intro's ease
+
+  // Letters get their own boxes, which drops kerning, so measure it first and put it back
+  function letters(host: HTMLElement, text: string) {
+    host.textContent = text;
+    const node = host.firstChild as Text, size = parseFloat(getComputedStyle(host).fontSize), r = document.createRange();
+    const left = (i: number) => { r.setStart(node, i); r.setEnd(node, i + 1); return r.getBoundingClientRect().left; };
+    const want = [...text].map((_, i) => left(i) - left(0));
+    host.replaceChildren(...[...text].map((c) => {
+      const o = document.createElement('span');
+      o.className = 'l'; o.textContent = c; return o;
+    }));
+    const els = [...host.children] as HTMLElement[];
+    let fix = 0;
+    els.map((e) => e.getBoundingClientRect().left).map((x, i, all) => x - all[0] - want[i]).forEach((d, i) => {
+      if (Math.abs(d - fix) > 0.2) { els[i].style.marginLeft = `${((fix - d) / size).toFixed(4)}em`; fix = d; }
+    });
+    return els;
+  }
+
+  function showWord(text: string) {
+    const stage = $<HTMLElement>('.center.words');
+    for (const old of stage.querySelectorAll<HTMLElement>('.word')) {
+      old.animate({ opacity: [1, 0], scale: [1, OUT.scale] }, { duration: OUT.ms, easing: 'ease-out', fill: 'forwards' }).finished.then(() => old.remove(), () => {});
+    }
+    const el = document.createElement('div');
+    el.className = 'word';
+    stage.append(el);
+    const l = letters(el, text), mid = (l.length - 1) / 2;
+    l.forEach((e, i) => e.animate({ translate: [`${((i - mid) * SPREAD).toFixed(4)}em 0`, '0 0'] }, { duration: LAND, easing: SNAP }));
+    el.animate({ scale: [FROM, 1] }, { duration: LAND, easing: SNAP });
+    el.animate({ opacity: [0, 1] }, { duration: 70 });
+    return el;
+  }
+
+  // ── Scroll → video ─────────────────────────────────────────────────────────────────────────
+  // Downloads the whole scrub file so every seek is instant. If that isn't done by the time the
+  // page unlocks, the browser streams it instead.
+  const abort = new AbortController();
+  const scrubBlob = reduced ? null : fetch(pick('scrub'), { signal: abort.signal }).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+  let target = 0, shown = 0, raf = 0, last = 0, unlocked = false;
+
+  const progress = () => { const r = section.getBoundingClientRect(); return Math.min(1, Math.max(0, -r.top / (r.height - innerHeight))); };
+  const tick = (now: number) => {
+    raf = 0;
+    const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now;
+    shown += (target - shown) * (1 - Math.exp(-dt * 11));
+    if (Math.abs(target - shown) < 0.008) shown = target;
+    if (!scrubV.seeking && Math.abs(scrubV.currentTime - shown) > 0.012) scrubV.currentTime = shown;
+    if (shown !== target || scrubV.seeking || Math.abs(scrubV.currentTime - shown) > 0.012) raf = requestAnimationFrame(tick);
+  };
+  const update = () => {
+    if (!unlocked || !scrubV.duration) return;
+    target = progress() * Math.max(0, scrubV.duration - 0.04);
+    if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+  };
+
+  async function startScrub() {
+    if (!scrubBlob) return;
+    const blob = await Promise.race([scrubBlob, sleep(1500)]);
+    if (blob) scrubV.src = URL.createObjectURL(blob);
+    else { abort.abort(); scrubV.src = pick('scrub'); }
+    scrubV.addEventListener('loadeddata', () => { scrubV.classList.add('ready'); update(); }, { once: true });
+    scrubV.load();
+    // iOS only allows seeking once the video has been played
+    const prime = () => scrubV.play().then(() => { scrubV.pause(); update(); }).catch(() => {});
+    if (navigator.maxTouchPoints) { prime(); addEventListener('touchstart', prime, { once: true, passive: true }); }
+  }
+  addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update);
+
+  // ── Sequence ───────────────────────────────────────────────────────────────────────────────
+  const block = (e: Event) => e.preventDefault();
+  function unlock() {
+    if (unlocked) return;
+    unlocked = true;
+    removeEventListener('touchmove', block);
+    removeEventListener('keydown', onKey);
+    html.classList.replace('intro-play', 'intro-skip');
+    introV.pause();
+    scrollTo(0, 0);
+    update();
+  }
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') skip(); };
+  function skip() { unlock(); startScrub(); }
+
+  async function intro() {
+    addEventListener('touchmove', block, { passive: false });
+    addEventListener('keydown', onKey);
+    scrollTo(0, 0);
+    // Last resort: never leave the page locked
+    setTimeout(() => { if (!unlocked && introV.currentTime === 0) skip(); }, 25000);
+
+    const ready = fetch(pick('intro')).then((r) => r.blob()).then((b) => new Promise<boolean>((ok) => {
+      introV.addEventListener('canplaythrough', () => ok(true), { once: true });
+      introV.addEventListener('error', () => ok(false), { once: true });
+      introV.src = URL.createObjectURL(b);
+      introV.load();
+    })).catch(() => false);
+
+    await Promise.all([sleep(1950), Promise.race([document.fonts.load('400 1em Outfit', 'Engineered').catch(() => {}), sleep(4000)])]);
+    if (unlocked) return;
+    $<HTMLElement>('.center.logo').animate({ opacity: [1, 0] }, { duration: 160, easing: 'ease-out', fill: 'forwards' });
+    let el!: HTMLElement;
+    for (const [i, w] of WORDS.entries()) {
+      if (unlocked) return;
+      el = showWord(w);
+      await sleep(i === WORDS.length - 1 ? HOLD : BEAT);
+    }
+    // ENGINEERED holds here if the clip is still loading
+    const ok = await Promise.race([ready, sleep(10000).then(() => false)]);
+    if (unlocked) return;
+    if (!ok) return skip();
+
+    // Swap the word for its two halves, then pull them apart
+    for (const h of document.querySelectorAll<HTMLElement>('.half')) { letters(h, 'Engineered'); h.style.visibility = 'visible'; }
+    el.remove();
+    try { await introV.play(); } catch { return skip(); }
+    const t = { duration: 1350, easing: SITE, fill: 'forwards' } as const;
+    // Figma: 48% at the first crack, 24% a third of the way, 4% near the end
+    const dim: Keyframe[] = [{ opacity: 1, offset: 0 }, { opacity: 0.48, offset: 0.06 }, { opacity: 0.24, offset: 0.38 }, { opacity: 0.04, offset: 0.74 }, { opacity: 0.04, offset: 1 }];
+    $<HTMLElement>('.panel.top').animate({ transform: ['none', 'translateY(-101%)'] }, t);
+    $<HTMLElement>('.panel.bottom').animate({ transform: ['none', 'translateY(101%)'] }, t);
+    document.querySelectorAll('.half').forEach((h) => h.animate(dim, t));
+    startScrub();
+    introV.addEventListener('ended', finish, { once: true });
+  }
+
+  // The intro's last frame and the scrub's first are the same picture. Keep the intro on screen
+  // until the scrub has drawn its own, so the swap can't be seen.
+  async function finish() {
+    if (unlocked) return;
+    if (!scrubV.classList.contains('ready')) await Promise.race([new Promise((r) => scrubV.addEventListener('loadeddata', r, { once: true })), sleep(2500)]);
+    requestAnimationFrame(() => requestAnimationFrame(unlock));
+  }
+
+  $<HTMLButtonElement>('.intro-btn').addEventListener('click', () => {
+    if (!unlocked) return skip();
+    try { sessionStorage.removeItem('adamson-intro'); } catch {}
+    scrollTo(0, 0);
+    location.reload();
+  });
+
+  if (html.classList.contains('intro-play')) intro();
+  else { unlocked = true; pre.remove(); scrollTo(0, 0); startScrub(); }
+</script>
