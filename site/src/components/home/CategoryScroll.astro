@@ -1,0 +1,321 @@
+---
+// Product categories on scroll, from Figma: Adamson › Exploration, "Concept B · Pill switcher +
+// series strip" (712:7946, 712:8109, 712:8165, 712:8200).
+//
+// Four full-screen categories. Each one's background image rides up on the drum curve from
+// /home-stack (it zooms in and tilts level as it rises, and tilts away as it leaves). When it lands
+// it pins for a while, and the rest comes in: the big word behind the product, the copy, the
+// buttons and the series cards. It all clears again as the image leaves.
+// The tabs on top are driven by the scroll too: the line under each one fills as you scroll
+// through its category. Clicking a tab only scrolls there.
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const a = (f: string) => `${base}home/${f}`;
+const c = (f: string) => `${base}home/cat/${f}.webp`;
+
+// box: the image's crop inside the 244 × 132 render area, from Figma, in % [left, top, width, height].
+// Without one the image covers the area; fit: 'contain' shows all of it.
+type Card = { name: string; meta: string; img?: string; box?: [number, number, number, number]; fit?: 'contain'; dim?: boolean };
+type Category = {
+  key: string; tab: string; count: string; word: string; wordSize: number; wordTop: number;
+  title: string; text: string; meta: string; cta: string; alt: string;
+  box: { w: number; h: number; y: number };   // media box, % of the 1680 × 1059 frame; y = its centre
+  cards: Card[];
+};
+const categories: Category[] = [
+  {
+    key: 'ls', tab: 'Loudspeakers', count: '6 series', word: 'LOUDSPEAKERS', wordSize: 13.28, wordTop: 8.4375,
+    title: 'Loudspeakers', text: 'Intelligently designed for the main stage.', meta: '6 series · 40 models', cta: 'Explore Loudspeakers',
+    alt: 'Three Adamson line array loudspeakers on a dark stage', box: { w: 131.31, h: 133.52, y: 39.85 },
+    cards: [
+      { name: 'Vergence Group', meta: '5 models', img: 'ls-vergence', box: [-40.89, -39.11, 181.83, 194.28] },
+      { name: 'CS Series', meta: '7 models', img: 'ls-cs' },
+      { name: 'IS Series', meta: '12 models', img: 'ls-is', box: [-33.92, -39.64, 167.84, 179.5] },
+      { name: 'Monitors', meta: '5 models', img: 'ls-monitors', box: [-6.85, -10.52, 113.7, 121.6] },
+      { name: 'E Series', meta: '4 models', img: 'ls-e', box: [-13.53, -17.81, 126.69, 135.61] },
+      { name: 'S Series', meta: '7 models', img: 'ls-s', box: [-8.93, -13.06, 117.93, 126.12] },
+    ],
+  },
+  {
+    key: 'el', tab: 'Electronics', count: '4 groups', word: 'ELECTRONICS', wordSize: 15.12, wordTop: 7.625,
+    title: 'Electronics', text: 'Amplification, DSP, media conversion and audio distribution, built in Port Perry, Ontario, Canada.', meta: '4 categories · up to 16 kW', cta: 'Explore Electronics',
+    alt: 'Adamson XG8 amplifier with its lid off', box: { w: 112.02, h: 105.57, y: 47.03 },
+    cards: [
+      { name: 'XG Series', meta: '4 models', img: 'el-xg', box: [-7.55, 0, 115.09, 118.69] },
+      { name: 'Loudspeaker Modules', meta: 'XX models' },   // placeholder in Figma: no picture, no number yet
+      { name: 'Media Converters', meta: '3 models', img: 'el-media', fit: 'contain' },
+      { name: 'Network', meta: '3 models', img: 'el-network', fit: 'contain' },
+      { name: 'Racks', meta: '3 models', img: 'el-racks', box: [-2.27, 3.22, 100.2, 93.56] },
+    ],
+  },
+  {
+    key: 'sw', tab: 'Software', count: '2 tools', word: 'SOFTWARE', wordSize: 17.38, wordTop: 6.5625,
+    title: 'Software', text: 'The brilliance behind the scenes.', meta: '2 tools · both free', cta: 'Explore Software',
+    alt: 'Adamson Blueprint AV running on a laptop', box: { w: 100, h: 94.24, y: 47.03 },
+    cards: [
+      { name: 'ArrayIntelligence', meta: 'Free · Windows', img: 'sw-array' },
+      { name: 'Blueprint AV™', meta: 'Free · PC and Mac', img: 'sw-blueprint', dim: true },
+    ],
+  },
+  {
+    key: 'im', tab: 'Immersive', count: '5 models', word: 'IMMERSIVE', wordSize: 17.38, wordTop: 6.5625,
+    title: 'Immersive', text: 'FletcherMachine: reference class spatial audio rendering system.', meta: '5 system models', cta: 'Explore FletcherMachine',
+    alt: 'FletcherMachine spatial audio renderer', box: { w: 110.6, h: 104.25, y: 47.03 },
+    cards: [{ name: 'FletcherMachine', meta: '5 system models', img: 'im-fletcher', box: [-12.1, -14, 124.12, 128] }],
+  },
+];
+---
+
+<section class="cats" data-theme="dark" aria-label="Product categories">
+  <nav class="tabs" aria-label="Product categories">
+    <ul>
+      {categories.map((k, i) => (
+        <li>
+          <button class="tab" type="button" data-go={i}>
+            <span class="row"><span class="name">{k.tab}</span><span class="count">{k.count}</span></span>
+            <span class="track" aria-hidden="true"><i></i></span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  </nav>
+
+  {categories.map((k, i) => (
+    <div class="slot" data-slot={i}>
+      <article class:list={['panel', k.key]} aria-labelledby={`cat-${k.key}`} style={`--w: ${k.box.w}%; --h: ${k.box.h}%; --y: ${k.box.y}%; --word-size: ${k.wordSize}cqw; --word-top: ${k.wordTop}em`}>
+        <div class="zoom back"><img class="pic" src={c(`${k.key}-bg`)} alt={k.alt} loading={i ? 'lazy' : 'eager'} /></div>
+        <p class="word" aria-hidden="true"><span>{[...k.word].map((l, n) => <span class="l" style={`--n: ${n}`}>{l}</span>)}</span></p>
+        <div class="zoom front"><img class="pic" src={c(k.key === 'ls' ? 'ls-bg' : `${k.key}-product`)} alt="" loading={i ? 'lazy' : 'eager'} /></div>
+        <div class="shade top" aria-hidden="true"></div>
+        <div class="shade bottom" aria-hidden="true"></div>
+
+        <div class="content">
+          <div class="copy">
+            <div class="text">
+              <h2 id={`cat-${k.key}`} class="in" style="--d: 0">{k.title}</h2>
+              <p class="desc in" style="--d: 1">{k.text}</p>
+              <p class="meta in" style="--d: 2">{k.meta}</p>
+            </div>
+            <div class="buttons in" style="--d: 3">
+              <a class="btn btn-primary" href="#">{k.cta}</a>
+              <a class="btn btn-glass" href="#">All Products</a>
+            </div>
+          </div>
+          <ul class="series">
+            {k.cards.map((s, n) => (
+              <li class="in" style={`--d: ${4 + n}`}>
+                <a class="card" href="#">
+                  <span class="render">
+                    {s.img && <img class:list={[{ boxed: s.box, contain: s.fit === 'contain', dim: s.dim }]} src={c(s.img)} alt="" loading="lazy"
+                      style={s.box ? `left:${s.box[0]}%; top:${s.box[1]}%; width:${s.box[2]}%; height:${s.box[3]}%` : undefined} />}
+                  </span>
+                  <span class="label">
+                    <span><span class="title">{s.name}</span><span class="sub">{s.meta}</span></span>
+                    <span class="arrow" aria-hidden="true"><img src={a('icon-arrow-right-16.svg')} alt="" width="16" height="16" /></span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </article>
+    </div>
+  ))}
+</section>
+
+<style>
+  /* --hold: how long a landed category stays pinned */
+  .cats { --hold: 110vh; --side: 4.25em; position: relative; background: #000; }
+
+  /* ── Tabs ── pinned over every category */
+  .tabs { position: sticky; top: 0; z-index: 5; height: 0; opacity: var(--tabs, 1); }
+  .tabs ul { width: min(96.5em, 100% - 2 * var(--side)); margin-inline: auto; padding-top: 2.5em; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5em; }
+  .tab { display: grid; gap: 0.75em; width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: #7e8182; cursor: pointer; }
+  .row { display: flex; justify-content: space-between; gap: 0.75em; white-space: nowrap; }
+  .name { font: 400 0.875em/1.4286 var(--font); transition: color 0.3s ease; }
+  .count { font: 400 0.8125em/1.3846 var(--font); opacity: 0.4; transition: opacity 0.3s ease; }
+  .tab.is-active .name, .tab:hover .name { color: #fff; }
+  .tab.is-active .count { opacity: 1; }
+  .track { position: relative; height: 2px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+  .track i { position: absolute; inset: 0; background: #fff; transform: scaleX(var(--p, 0)); transform-origin: 0 50%; }
+
+  /* ── Panels ── */
+  /* The next image starts rising a little before this one lets go, so the black between them stays short */
+  .slot { height: calc(100vh + var(--hold)); }
+  .slot + .slot { margin-top: -14vh; }
+  .panel {
+    position: sticky; top: 0; height: 100vh; min-height: 40em; overflow: hidden; container-type: inline-size; isolation: isolate; background: #000;
+    /* Drum: same as the cards on /home-stack. --s zoom, --rx tilt, --z depth, --r corner (script) */
+    border-radius: var(--r, 0em);
+    transform: perspective(150em) translateZ(var(--z, 0em)) rotateX(var(--rx, 0deg)) scale(var(--s, 1));
+    will-change: transform;
+  }
+  .zoom { position: absolute; inset: 0; scale: calc(1 + (1 - var(--s, 1)) * 0.3); }
+  .pic { position: absolute; left: 50%; top: var(--y); width: var(--w); height: var(--h); max-width: none; object-fit: cover; transform: translate(-50%, -50%); }
+  .front { z-index: 2; }
+  /* Loudspeakers: the Figma glows on black, then the render and a fade to the floor */
+  .ls .pic { object-position: center bottom; -webkit-mask-image: linear-gradient(#000 62%, transparent 80%); mask-image: linear-gradient(#000 62%, transparent 80%); }
+  /* Short, wide screens: lower it so the word stays readable */
+  @media (min-width: 992px) and (min-aspect-ratio: 17/10) { .ls .pic { top: 46%; } }
+  .ls .back {
+    background:
+      radial-gradient(92% 298% at 3% 10%, rgba(139, 111, 76, 0.42), transparent 57%),
+      radial-gradient(65% 165% at 76% 0%, rgba(91, 90, 95, 0.7), transparent 70%), #000;
+  }
+  .ls .back::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 60%, rgba(0, 0, 0, 0.8)); }
+  /* The others: a gold glow bottom left */
+  .panel:not(.ls) .back::after { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 60% at 4% 96%, rgba(139, 111, 76, 0.32), transparent 57%); }
+
+  /* Category word between the photo and the product. Soft light needs the photo as its sibling:
+     the blend goes on the word itself, and nothing around it may be a group of its own. */
+  .word { position: absolute; left: 0; right: 0; top: var(--word-top); z-index: 1; margin: 0; text-align: center; white-space: nowrap; color: #f4f2ef; mix-blend-mode: soft-light; opacity: 0.7; }
+  .word > span { display: block; font: 400 var(--word-size)/0.86 var(--font); }
+
+  .shade { position: absolute; inset-inline: 0; z-index: 3; pointer-events: none; }
+  .shade.top { top: 0; height: 26.25em; background: linear-gradient(rgba(0, 0, 0, 0.72), transparent); }
+  .shade.bottom { bottom: 0; height: 27.4375em; background: linear-gradient(transparent, #000 64.8%); }
+
+  .content { position: absolute; z-index: 4; bottom: 2.5em; left: 50%; transform: translateX(-50%); width: min(96.5em, 100% - 2 * var(--side)); display: grid; gap: 2.5em; }
+  .copy { display: flex; align-items: flex-end; justify-content: space-between; gap: 2em; }
+  .text { display: grid; gap: 0.875em; }
+  .text > * { margin: 0; }
+  h2 { font: 400 2.5em/1.15 var(--font); letter-spacing: -0.025em; color: #fff; }
+  .desc { max-width: 23.3125em; font: 400 1em/1.5 var(--font); color: #cfcfcf; }
+  .meta { font: 400 0.8125em/1.26 var(--font); color: #9a9a9a; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 1em; }
+
+  /* Series cards: 244px columns, 16px apart */
+  .series { display: grid; grid-template-columns: repeat(6, minmax(0, 15.25em)); gap: 1em; }
+  .series > li { container-type: inline-size; }
+  @container (max-width: 12em) { .series .card .arrow { display: none; } .series .card .title { white-space: normal; } }
+  .card {
+    display: grid; gap: 1.5em; padding-bottom: 1em; height: 100%; align-content: space-between; border-radius: 1em; border: 1px solid rgba(255, 255, 255, 0.1); overflow: hidden; color: #fff; text-decoration: none;
+    background: radial-gradient(60% 62% at 88% 94%, rgba(139, 111, 76, 0.24), transparent), rgba(0, 0, 0, 0.24);
+    transition: border-color 0.25s ease;
+  }
+  .card:hover { border-color: rgba(171, 153, 129, 0.6); }
+  .render { position: relative; display: block; height: 8.25em; overflow: hidden; }
+  .render img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; transition: scale 0.6s var(--ease-out); }
+  .render img.boxed { inset: auto; object-fit: fill; }
+  .render img.contain { object-fit: contain; object-position: center bottom; }
+  .render img.dim { opacity: 0.7; }
+  .card:hover .render img { scale: 1.04; }
+  .label { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5em; padding-inline: 1em; }
+  .label > span:first-child { min-width: 0; }
+  .title, .sub { display: block; }
+  .title { font: 400 1em/1.5 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { margin-top: 0.1538em; font: 400 0.8125em/1.3846 var(--font); color: #7e8182; }
+  .arrow { flex: none; display: grid; place-items: center; width: 2.75em; aspect-ratio: 1; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(157, 137, 111, 0.04); transition: border-color 0.25s ease; }
+  .arrow img { width: 1em; height: 1em; }
+  .card:hover .arrow { border-color: #fff; }
+
+  /* ── The rest of the content ── hidden until its image has landed (.is-on), quick to clear when it
+     leaves. --d is each part's turn. Only once the script runs (.live). */
+  .live .in { opacity: 0; translate: 0 1.25em; transition: opacity 0.25s ease, translate 0.25s ease; }
+  .live .is-on .in { opacity: 1; translate: 0 0; transition: opacity 0.7s ease calc(0.1s + var(--d) * 0.07s), translate 0.9s var(--ease-out) calc(0.1s + var(--d) * 0.07s); }
+  .live .shade { opacity: 0; transition: opacity 0.35s ease; }
+  .live .is-on .shade { opacity: 1; transition-duration: 0.8s; }
+  .live .content { pointer-events: none; }
+  .live .is-on .content { pointer-events: auto; }
+  .live .l { opacity: 0; filter: blur(0.1em); transition: opacity 0.2s ease, filter 0.2s ease; }
+  .live .is-on .l { opacity: 1; filter: blur(0); transition: opacity 0.8s ease calc(0.35s + var(--n) * 0.055s), filter 0.8s ease calc(0.35s + var(--n) * 0.055s); }
+
+  @media (max-width: 991px) {
+    .cats { --hold: 80vh; --side: 1em; }
+    .slot { height: calc(100svh + var(--hold)); }
+    .panel { height: 100svh; min-height: 36em; }
+    .tabs ul { padding-top: 1.25em; gap: 0.625em; }
+    .tab { gap: 0.5em; }
+    .name { font-size: 0.75em; overflow: hidden; text-overflow: ellipsis; }
+    .count { display: none; }
+    .word { top: 5.5em; }
+    .pic {
+      width: 165%; height: 50%; top: 33%;
+      -webkit-mask-image: linear-gradient(transparent, #000 24%, #000 72%, transparent); mask-image: linear-gradient(transparent, #000 24%, #000 72%, transparent);
+    }
+    .ls .pic { width: 150%; height: 52%; top: 28%; }
+    .content { bottom: 1.25em; gap: 1.25em; }
+    .copy { flex-direction: column; align-items: flex-start; gap: 1.25em; }
+    .text { gap: 0.5em; }
+    h2 { font-size: 2em; }
+    /* Cards become a strip you swipe */
+    .series { display: flex; gap: 0.75em; margin-inline: calc(var(--side) * -1); padding-inline: var(--side); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--side); }
+    .series > li { flex: none; width: 12em; scroll-snap-align: start; }
+    .render { height: 6.5em; }
+    .card { gap: 0.875em; }
+    .arrow { width: 2.25em; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live .in, .live .is-on .in, .live .l, .live .is-on .l { opacity: 1; translate: none; filter: none; transition: none; }
+    .live .shade { opacity: 1; }
+  }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('.cats');
+  if (root) {
+    const slots = [...root.querySelectorAll<HTMLElement>('.slot')];
+    const panels = slots.map((s) => s.querySelector<HTMLElement>('.panel')!);
+    const tabs = [...root.querySelectorAll<HTMLElement>('.tab')];
+    const still = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 992px)');
+    root.classList.add('live');
+
+    // Same numbers as the /home-stack cards
+    const MIN = 0.72;    // zoom at the edges of the screen
+    const TILT = 14;     // degrees of tilt at the edges
+    const DEPTH = 6;     // em it recedes at the edges
+    const LAND = 0.06;   // "landed" = within this much of a screen from sitting still
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    const clamp = (x: number) => Math.min(1, Math.max(0, x));
+
+    // Measured on the slots, which never move on their own, so the effect can't feed back into itself
+    const update = () => {
+      const vh = panels[0].offsetHeight;
+      const rects = slots.map((s) => s.getBoundingClientRect());
+      let active = 0;
+      rects.forEach((r, k) => {
+        // d: 1 just below the screen, 0 landed and pinned, −1 gone off the top
+        const d = r.top > 0 ? Math.min(1, r.top / vh) : -clamp((vh - r.bottom) / vh);
+        const t = ease(Math.abs(d)), m = still.matches ? 0 : wide.matches ? 1 : 0.6;
+        const p = panels[k].style;
+        p.setProperty('--s', (1 - (1 - MIN) * t * m).toFixed(4));
+        p.setProperty('--rx', `${(TILT * Math.sin((d * Math.PI) / 2) * m).toFixed(2)}deg`);
+        p.setProperty('--z', `${(-DEPTH * (1 - Math.cos((d * Math.PI) / 2)) * m).toFixed(3)}em`);
+        p.setProperty('--r', `${(1.25 * clamp(Math.abs(d) * 4) * Math.min(1, m * 2)).toFixed(3)}em`);
+        // On while landed, and off as soon as the next image is on its way up
+        const next = rects[k + 1];
+        panels[k].classList.toggle('is-on', Math.abs(d) < LAND && (!next || next.top > vh * 0.97));
+        if (r.top < vh / 2) active = k;
+      });
+
+      // Tabs: a category's line fills from when it takes over the middle of the screen until the next
+      // one does. The last one ends when it stops being pinned.
+      tabs.forEach((tab, k) => {
+        const on = k === active, r = rects[k];
+        tab.classList.toggle('is-active', on);
+        if (on) tab.setAttribute('aria-current', 'true'); else tab.removeAttribute('aria-current');
+        const next = rects[k + 1], from = vh / 2, to = next ? vh / 2 - (next.top - r.top) : vh - r.height;
+        tab.style.setProperty('--p', on ? clamp((from - r.top) / (from - to)).toFixed(4) : '0');
+      });
+      // They arrive with the first image and leave with the last
+      const first = rects[0], end = rects[rects.length - 1];
+      root.style.setProperty('--tabs', (clamp(1 - (first.top / vh - 0.05) / 0.4) * clamp(1 - ((vh - end.bottom) / vh - 0.05) / 0.4)).toFixed(3));
+    };
+
+    const goTo = (k: number) => scrollTo({ top: slots[k].getBoundingClientRect().top + scrollY + 2, behavior: still.matches ? 'auto' : 'smooth' });
+    tabs.forEach((t) => t.addEventListener('click', () => goTo(Number(t.dataset.go))));
+    // Keyboard: focusing something in a category that isn't showing brings it in
+    slots.forEach((s, k) => s.addEventListener('focusin', () => { if (!panels[k].classList.contains('is-on')) goTo(k); }));
+
+    let ticking = false;
+    addEventListener('scroll', () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => { update(); ticking = false; });
+    }, { passive: true });
+    addEventListener('resize', update);
+    wide.addEventListener('change', update);
+    still.addEventListener('change', update);
+    update();
+  }
+</script>
