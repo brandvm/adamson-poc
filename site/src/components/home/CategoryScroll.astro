@@ -82,9 +82,9 @@ const categories: Category[] = [
   {categories.map((k, i) => (
     <div class="slot" data-slot={i}>
       <article class:list={['panel', k.key]} aria-labelledby={`cat-${k.key}`} style={`--w: ${k.box.w}%; --h: ${k.box.h}%; --y: ${k.box.y}%; --word-size: ${k.wordSize}cqw; --word-top: ${k.wordTop}em`}>
-        <div class="zoom back"><img class="pic" src={c(`${k.key}-bg`)} alt={k.alt} loading={i ? 'lazy' : 'eager'} /></div>
+        <div class="zoom back"><img class="pic" src={c(`${k.key}-bg`)} alt={k.alt} decoding="async" /></div>
         <p class="word" aria-hidden="true"><span>{[...k.word].map((l, n) => <span class="l" style={`--n: ${n}`}>{l}</span>)}</span></p>
-        <div class="zoom front"><img class="pic" src={c(k.key === 'ls' ? 'ls-bg' : `${k.key}-product`)} alt="" loading={i ? 'lazy' : 'eager'} /></div>
+        <div class="zoom front"><img class="pic" src={c(k.key === 'ls' ? 'ls-bg' : `${k.key}-product`)} alt="" decoding="async" /></div>
         <div class="shade top" aria-hidden="true"></div>
         <div class="shade bottom" aria-hidden="true"></div>
 
@@ -105,7 +105,7 @@ const categories: Category[] = [
               <li class="in" style={`--d: ${4 + n}`}>
                 <a class="card" href="#">
                   <span class="render">
-                    {s.img && <img class:list={[{ boxed: s.box, contain: s.fit === 'contain', dim: s.dim }]} src={c(s.img)} alt="" loading="lazy"
+                    {s.img && <img class:list={[{ boxed: s.box, contain: s.fit === 'contain', dim: s.dim }]} src={c(s.img)} alt="" decoding="async"
                       style={s.box ? `left:${s.box[0]}%; top:${s.box[1]}%; width:${s.box[2]}%; height:${s.box[3]}%` : undefined} />}
                   </span>
                   <span class="label">
@@ -141,15 +141,13 @@ const categories: Category[] = [
   /* ── Panels ── */
   /* The next image starts rising a little before this one lets go, so the black between them stays short */
   .slot { height: calc(100vh + var(--hold)); }
-  .slot + .slot { margin-top: -14vh; }
+  .slot + .slot { margin-top: -10vh; }
   .panel {
     position: sticky; top: 0; height: 100vh; min-height: 40em; overflow: hidden; container-type: inline-size; isolation: isolate; background: #000;
-    /* Drum: same as the cards on /home-stack. --s zoom, --rx tilt, --z depth, --r corner (script) */
-    border-radius: var(--r, 0em);
-    transform: perspective(150em) translateZ(var(--z, 0em)) rotateX(var(--rx, 0deg)) scale(var(--s, 1));
+    /* Drum: same as the cards on /home-stack. The script sets the transform and the corners */
     will-change: transform;
   }
-  .zoom { position: absolute; inset: 0; scale: calc(1 + (1 - var(--s, 1)) * 0.3); }
+  .zoom { position: absolute; inset: 0; }
   .pic { position: absolute; left: 50%; top: var(--y); width: var(--w); height: var(--h); max-width: none; object-fit: cover; transform: translate(-50%, -50%); }
   .front { z-index: 2; }
   /* Loudspeakers: the Figma glows on black, then the render and a fade to the floor */
@@ -216,8 +214,10 @@ const categories: Category[] = [
   .live .is-on .shade { opacity: 1; transition-duration: 0.8s; }
   .live .content { pointer-events: none; }
   .live .is-on .content { pointer-events: auto; }
-  .live .l { opacity: 0; filter: blur(0.1em); transition: opacity 0.2s ease, filter 0.2s ease; }
-  .live .is-on .l { opacity: 1; filter: blur(0); transition: opacity 0.8s ease calc(0.35s + var(--n) * 0.055s), filter 0.8s ease calc(0.35s + var(--n) * 0.055s); }
+  .live .word { visibility: hidden; transition: visibility 0s linear 0.25s; }
+  .live .is-on .word { visibility: visible; transition-delay: 0s; }
+  .live .l { opacity: 0; transition: opacity 0.2s ease; }
+  .live .is-on .l { opacity: 1; transition: opacity 0.9s ease calc(0.3s + var(--n) * 0.055s); }
 
   @media (max-width: 991px) {
     .cats { --hold: 80vh; --side: 1em; }
@@ -246,16 +246,20 @@ const categories: Category[] = [
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .live .in, .live .is-on .in, .live .l, .live .is-on .l { opacity: 1; translate: none; filter: none; transition: none; }
+    .live .in, .live .is-on .in, .live .l, .live .is-on .l { opacity: 1; translate: none; transition: none; }
+    .live .word { visibility: visible; }
     .live .shade { opacity: 1; }
   }
 </style>
 
 <script>
+  import Lenis from 'lenis';
   const root = document.querySelector<HTMLElement>('.cats');
   if (root) {
     const slots = [...root.querySelectorAll<HTMLElement>('.slot')];
     const panels = slots.map((s) => s.querySelector<HTMLElement>('.panel')!);
+    const zooms = panels.map((p) => [...p.querySelectorAll<HTMLElement>('.zoom')]);
+    const drawn: number[] = [];
     const tabs = [...root.querySelectorAll<HTMLElement>('.tab')];
     const still = matchMedia('(prefers-reduced-motion: reduce)'), wide = matchMedia('(min-width: 992px)');
     root.classList.add('live');
@@ -265,7 +269,10 @@ const categories: Category[] = [
     const TILT = 14;     // degrees of tilt at the edges
     const DEPTH = 6;     // em it recedes at the edges
     const LAND = 0.06;   // "landed" = within this much of a screen from sitting still
+    const SOFT = 0.6;    // the last part of the way, in screens, where it slows down to land
     const ease = (t: number) => t * t * (3 - 2 * t);
+    // Position on the way in: follows the scroll, then eases to a stop instead of stopping dead
+    const soft = (d: number) => { const u = Math.abs(d) / SOFT; return u >= 1 ? d : Math.sign(d) * SOFT * (2 * u * u - u * u * u); };
     const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
     // Measured on the slots, which never move on their own, so the effect can't feed back into itself
@@ -276,12 +283,16 @@ const categories: Category[] = [
       rects.forEach((r, k) => {
         // d: 1 just below the screen, 0 landed and pinned, −1 gone off the top
         const d = r.top > 0 ? Math.min(1, r.top / vh) : -clamp((vh - r.bottom) / vh);
-        const t = ease(Math.abs(d)), m = still.matches ? 0 : wide.matches ? 1 : 0.6;
-        const p = panels[k].style;
-        p.setProperty('--s', (1 - (1 - MIN) * t * m).toFixed(4));
-        p.setProperty('--rx', `${(TILT * Math.sin((d * Math.PI) / 2) * m).toFixed(2)}deg`);
-        p.setProperty('--z', `${(-DEPTH * (1 - Math.cos((d * Math.PI) / 2)) * m).toFixed(3)}em`);
-        p.setProperty('--r', `${(1.25 * clamp(Math.abs(d) * 4) * Math.min(1, m * 2)).toFixed(3)}em`);
+        if (drawn[k] !== d) {
+          drawn[k] = d;
+          // Everything is at rest (no speed) when it lands, so nothing stops suddenly
+          const n = Math.abs(d), t = ease(n), m = still.matches ? 0 : wide.matches ? 1 : 0.6;
+          const scale = 1 - (1 - MIN) * t * m, tilt = Math.sign(d) * TILT * t * m, depth = -DEPTH * t * m;
+          const y = still.matches ? 0 : (soft(d) - d) * vh;
+          panels[k].style.transform = d === 0 ? '' : `translate3d(0, ${y.toFixed(2)}px, 0) perspective(150em) translateZ(${depth.toFixed(3)}em) rotateX(${tilt.toFixed(3)}deg) scale(${scale.toFixed(4)})`;
+          panels[k].style.borderRadius = d === 0 ? '' : `${(1.25 * clamp(n * 4) * Math.min(1, m * 2)).toFixed(2)}em`;
+          zooms[k].forEach((z) => { z.style.transform = d === 0 ? '' : `scale(${(1 + (1 - scale) * 0.3).toFixed(4)})`; });
+        }
         // On while landed, and off as soon as the next image is on its way up
         const next = rects[k + 1];
         panels[k].classList.toggle('is-on', Math.abs(d) < LAND && (!next || next.top > vh * 0.97));
@@ -302,7 +313,21 @@ const categories: Category[] = [
       root.style.setProperty('--tabs', (clamp(1 - (first.top / vh - 0.05) / 0.4) * clamp(1 - ((vh - end.bottom) / vh - 0.05) / 0.4)).toFixed(3));
     };
 
-    const goTo = (k: number) => scrollTo({ top: slots[k].getBoundingClientRect().top + scrollY + 2, behavior: still.matches ? 'auto' : 'smooth' });
+    // Smooth scrolling. Lenis moves the page and redraws the images in the same frame, so they stay in
+    // step. Touch keeps the phone's own scrolling. Off under reduced motion.
+    const lenis = still.matches ? null : new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, allowNestedScroll: true });
+    if (lenis) {
+      lenis.on('scroll', update);
+      const raf = (time: number) => { lenis.raf(time); requestAnimationFrame(raf); };
+      requestAnimationFrame(raf);
+    }
+    // Pictures are unpacked ahead of time, so none of them hitches as it comes in
+    addEventListener('load', () => root.querySelectorAll('img').forEach((i) => i.decode().catch(() => {})));
+
+    const goTo = (k: number) => {
+      const top = slots[k].getBoundingClientRect().top + scrollY + 2;
+      if (lenis) lenis.scrollTo(top, { duration: 1.4 }); else scrollTo({ top });
+    };
     tabs.forEach((t) => t.addEventListener('click', () => goTo(Number(t.dataset.go))));
     // Keyboard: focusing something in a category that isn't showing brings it in
     slots.forEach((s, k) => s.addEventListener('focusin', () => { if (!panels[k].classList.contains('is-on')) goTo(k); }));
