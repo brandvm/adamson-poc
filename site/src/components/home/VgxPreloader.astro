@@ -4,8 +4,8 @@
 //   1. Logo intro (AdamsonLogo).
 //   2. Ten words, one after another. Each lands from oversized with its letters spread out, while
 //      the one before it fades and shrinks slightly.
-//   3. ENGINEERED is cut in half; the halves slide apart and the VGx animation plays through the
-//      gap, 23s → 34s with a speed ramp. Scrolling is locked until it reaches 34s.
+//   3. ENGINEERED is unzipped from left to right: a horn-shaped opening runs across the screen along
+//      a bright line, and the VGx animation plays inside it, 23s → 34s with a speed ramp. Scrolling is locked until it reaches 34s.
 //   4. The home hero's header, wordmark, text and Heard at strip come in over the end of the clip.
 //      They run on the clip's own clock and all finish on its last frame, at 34s.
 //   5. From 34s on, the scroll position plays the video to 1:34, two frames before its white screen
@@ -75,8 +75,15 @@ const cuts = driver.outlines.map(cut);
 </section>
 
 <div class="preloader" aria-hidden="true">
-  <div class="panel top"><div class="half"></div></div>
-  <div class="panel bottom"><div class="half"></div></div>
+  <!-- Moves left to right as one rigid piece. The word inside moves the other way, so it stays put. -->
+  <div class="zip">
+    <div class="zip-glow"></div>
+    <div class="zip-cover"><div class="zip-still"><div class="zip-word"></div></div></div>
+    <svg class="zip-rim"><defs>
+      <linearGradient id="zip-rim" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#c39a5f" stop-opacity="0.85" /><stop offset="0.45" stop-color="#d2a765" stop-opacity="0.9" /><stop offset="1" stop-color="#fff3da" /></linearGradient>
+    </defs><path class="soft" /><path /></svg>
+    <div class="zip-line"></div>
+  </div>
   <div class="center logo"><AdamsonLogo width="100%" color="#8A6E4B" /></div>
   <div class="center words"></div>
 </div>
@@ -124,22 +131,32 @@ const cuts = driver.outlines.map(cut);
   /* Scroll is locked while the intro plays */
   :global(html.intro-play), :global(html.intro-play body) { overflow: hidden; height: 100%; overscroll-behavior: none; }
 
-  .preloader { display: none; position: fixed; inset: 0; z-index: 40; overflow: hidden; color: #fff; }
+  .preloader { display: none; position: fixed; inset: 0; z-index: 40; overflow: hidden; color: #fff; background: #000; }
   :global(.intro-play) .preloader { display: block; }
-  .panel { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: #000; will-change: transform; }
-  .panel.top { top: 0; }
-  .panel.bottom { bottom: 0; }
+  .preloader.unzip { background: none; }
+  .zip { position: absolute; left: 0; top: 0; height: 100%; visibility: hidden; will-change: transform; }
+  .zip-cover, .zip-rim { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+  .zip-cover { background: #000; }
+  .zip-still { position: absolute; left: 0; top: 0; height: 100%; width: 100vw; display: grid; place-items: center; will-change: transform; }
+  /* Light at the point of the opening. It sits under the cover, so it only shows through the gap */
+  .zip-glow {
+    position: absolute; top: 50%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; opacity: 0;
+    background: radial-gradient(closest-side, #fff6e2 0, #f3d9a4 5%, rgba(206, 158, 88, 0.9) 15%, rgba(168, 122, 66, 0.7) 32%, rgba(132, 96, 54, 0.5) 52%, rgba(110, 80, 46, 0.34) 64%, transparent);
+  }
+  .zip-rim path { fill: none; stroke: url(#zip-rim); stroke-width: 1.5px; }
+  .zip-rim .soft { stroke-width: 7px; opacity: 0.35; filter: blur(5px); }
+  .zip-line {
+    position: absolute; top: calc(50% - 1px); height: 2px; border-radius: 2px; transform-origin: 0 50%;
+    background: linear-gradient(to right, #fff6e2, #e3bd7c 22%, rgba(171, 124, 66, 0.75) 60%, transparent);
+    box-shadow: 0 0 0.75em rgba(227, 189, 124, 0.55);
+  }
   .center { position: absolute; inset: 0; display: grid; place-items: center; }
   .center.logo > :global(svg) { max-width: min(18.75em, 56vw); }   /* 300px at the 1680 frame */
 
   /* Figma "Title": Outfit 400, 128px (8em), line-height 1, −3% tracking, uppercase */
-  .center.words, .half { font: 400 min(8em, 14.5vw)/1 var(--font); letter-spacing: -0.03em; text-transform: uppercase; white-space: nowrap; }
+  .center.words, .zip-word { font: 400 min(8em, 14.5vw)/1 var(--font); letter-spacing: -0.03em; text-transform: uppercase; white-space: nowrap; }
   .center.words :global(.word) { grid-area: 1 / 1; will-change: transform, opacity; }
   .preloader :global(.l) { display: inline-block; will-change: transform, opacity; }
-  /* each half holds the whole word, centred on the cut line */
-  .half { position: absolute; left: 50%; transform: translate(-50%, -50%); visibility: hidden; }
-  .top .half { top: 100%; }
-  .bottom .half { top: 0; }
 
   .intro-btn {
     position: fixed; right: max(5 * var(--size-font), (100vw - 95 * var(--size-font)) / 2); bottom: calc(6.25 * var(--size-font)); z-index: 50; padding: 0; border-radius: 999px; cursor: pointer;
@@ -193,7 +210,7 @@ const cuts = driver.outlines.map(cut);
   const LAND = 350;            // ms to land
   const OUT = { ms: 150, scale: 0.94 };
   const SNAP = 'cubic-bezier(0.16, 1, 0.3, 1)';        // bursts in, settles softly
-  const SITE = 'cubic-bezier(0.64, 0.05, 0, 1)';       // the logo intro's ease
+  const ZIP = { ms: 1500, ease: 'cubic-bezier(0.55, 0.05, 0.3, 1)', line: 260 };   // the opening, and the line drawn just before it
 
   // Letters get their own boxes, which drops kerning, so measure it first and put it back
   function letters(host: HTMLElement, text: string) {
@@ -226,6 +243,42 @@ const cuts = driver.outlines.map(cut);
     el.animate({ scale: [FROM, 1] }, { duration: LAND, easing: SNAP });
     el.animate({ opacity: [0, 1] }, { duration: 70 });
     return el;
+  }
+
+  // ── Zipper ─────────────────────────────────────────────────────────────────────────────────
+  // The shape never changes, it only travels: everything here is a transform or an opacity.
+  function zipper() {
+    const zip = $<HTMLElement>('.zip'), w = innerWidth, h = innerHeight, mid = h / 2;
+    const reach = Math.max(w * 0.38, mid * 0.5);       // how far behind the point it is fully open
+    const at = reach, full = reach + w + 8;            // the point's place inside .zip, and .zip's width
+    const start = -reach - 4;                          // the point begins just off the left edge
+    // Two quarter ellipses meeting in a point: flat along the line, upright where it is fully open
+    const k = 0.5523, H = mid * 1.15;   // runs past the top and bottom of the screen
+    const upper = `C ${at - k * reach} ${mid} ${at - reach} ${mid - H + k * H} ${at - reach} ${mid - H}`;
+    const lower = `C ${at - k * reach} ${mid} ${at - reach} ${mid + H - k * H} ${at - reach} ${mid + H}`;
+    const edge = `M ${at} ${mid} ${upper} M ${at} ${mid} ${lower}`;
+    zip.style.width = `${full}px`;
+    $<HTMLElement>('.zip-cover').style.clipPath = `path('M ${at} ${mid} ${upper} L ${full} ${mid - H} L ${full} ${mid + H} L ${at - reach} ${mid + H} C ${at - reach} ${mid + H - k * H} ${at - k * reach} ${mid} ${at} ${mid} Z')`;
+    zip.querySelectorAll('.zip-rim path').forEach((p) => p.setAttribute('d', edge));
+    const grad = $<SVGLinearGradientElement>('#zip-rim');
+    grad.setAttribute('x1', String(at - reach)); grad.setAttribute('x2', String(at));
+    const glow = $<HTMLElement>('.zip-glow'), line = $<HTMLElement>('.zip-line'), still = $<HTMLElement>('.zip-still');
+    glow.style.left = `${at}px`; glow.style.width = `${3.2 * Math.hypot(reach, mid)}px`;   // bright enough to reach the corners
+    line.style.left = `${at}px`; line.style.width = `${w * 0.5}px`;
+    zip.style.transform = `translateX(${start}px)`;
+    still.style.transform = `translateX(${-start}px)`;
+    letters($<HTMLElement>('.zip-word'), 'Engineered');
+    zip.style.visibility = 'visible';
+    pre.classList.add('unzip');
+    return {
+      line: line.animate({ transform: ['scaleX(0)', 'scaleX(1)'] }, { duration: ZIP.line, easing: SNAP, fill: 'backwards' }).finished.catch(() => {}),
+      run() {
+        const t = { duration: ZIP.ms, easing: ZIP.ease, fill: 'forwards' } as const;
+        zip.animate({ transform: [`translateX(${start}px)`, `translateX(${w + 8}px)`] }, t);
+        still.animate({ transform: [`translateX(${-start}px)`, `translateX(${-w - 8}px)`] }, t);
+        glow.animate({ opacity: [0, 1, 1, 0], offset: [0, 0.12, 0.6, 1] }, t);
+      },
+    };
   }
 
   // ── Hero ───────────────────────────────────────────────────────────────────────────────────
@@ -349,17 +402,13 @@ const cuts = driver.outlines.map(cut);
     if (unlocked) return;
     if (!ok) return skip();
 
-    // Swap the word for its two halves, then pull them apart
-    for (const h of document.querySelectorAll<HTMLElement>('.half')) { letters(h, 'Engineered'); h.style.visibility = 'visible'; }
+    const open = zipper();
     el.remove();
+    await open.line;
+    if (unlocked) return;
     heroIn();
     try { await introV.play(); } catch { return skip(); }
-    const t = { duration: 1350, easing: SITE, fill: 'forwards' } as const;
-    // Figma: 48% at the first crack, 24% a third of the way, 4% near the end
-    const dim: Keyframe[] = [{ opacity: 1, offset: 0 }, { opacity: 0.48, offset: 0.06 }, { opacity: 0.24, offset: 0.38 }, { opacity: 0.04, offset: 0.74 }, { opacity: 0.04, offset: 1 }];
-    $<HTMLElement>('.panel.top').animate({ transform: ['none', 'translateY(-101%)'] }, t);
-    $<HTMLElement>('.panel.bottom').animate({ transform: ['none', 'translateY(101%)'] }, t);
-    document.querySelectorAll('.half').forEach((h) => h.animate(dim, t));
+    open.run();
     startScrub();
     introV.addEventListener('ended', finish, { once: true });
   }
