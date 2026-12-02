@@ -2,7 +2,7 @@
 //
 //   intro.mp4          23s → 34s with the speed ramp baked in, 1080p at 60fps. Plays once, forwards.
 //   intro-mobile.mp4   the same at 720p
-//   scrub.mp4          34s → end, 1080p, a keyframe every few frames so scrolling can seek it
+//   scrub.mp4          34s → just before the white screen, 1080p, a keyframe every few frames so scrolling can seek it
 //   scrub-mobile.mp4   the same at 720p
 //   poster.jpg         the frame at 34s: the last frame of the intro and the first of the scrub
 //
@@ -26,6 +26,7 @@ mkdirSync(out, { recursive: true });
 const FPS = 30000 / 1001;       // source frame rate
 const FIRST = 690;              // frame at 23s (VGx_00691.png, counting from 0)
 const LAST = 1019;              // frame at 34s
+const STOP = 2823;              // last frame of the scroll: 1:34.19, two frames before the fade to white starts (2825)
 
 // ── The ramp ──────────────────────────────────────────────────────────────────────────────────
 // `ease` maps intro progress (0..1) to how far through 23s → 34s we are. It bursts in at about 4x
@@ -100,7 +101,7 @@ async function intro(file, w, h, crf) {
 }
 
 async function scrub(file, w, h, crf) {
-  await run(['-i', src, '-map', '0:v:0', '-vf', `${fromFrame(LAST)},${scale(w, h)},format=yuv420p`, '-r', '30000/1001',
+  await run(['-i', src, '-map', '0:v:0', '-vf', `${fromFrame(LAST)},${scale(w, h)},format=yuv420p`, '-r', '30000/1001', '-frames:v', String(STOP - LAST + 1),
     ...X264(crf), '-g', String(GOP), '-keyint_min', String(GOP), '-sc_threshold', '0', '-bf', '0', join(out, file)]);
   report(file);
 }
