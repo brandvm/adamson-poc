@@ -296,7 +296,7 @@ void main(){
     float edge  = smoothstep(-2.*aa - 1.5, 2.*aa + 1.5, dIn);
     float bandW = 5. + R*0.011;
     float band  = exp(-pow((dIn - (4. + R*0.018)) / bandW, 2.));
-    float veil  = edge * smoothstep(0., R*0.06, dIn) * exp(-dIn / (R*0.30));
+    float veil  = edge * smoothstep(0., R*0.06, dIn) * exp(-max(dIn, 0.) / (R*0.30));
     float inner = exp(-pow((dIn - R*0.062) / (3. + R*0.006), 2.)) * edge;    // faint second surface
     // like the reference: strongest on the flanks, fading over the top and bottom,
     // with a gentle uneven sheen along the arc
